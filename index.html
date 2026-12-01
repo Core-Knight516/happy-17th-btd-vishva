@@ -398,7 +398,11 @@
         align-items: center;
         margin: 10px 0;
         z-index: 5;
+        touch-action: pan-y;
+        cursor: grab;
+        user-select: none;
     }
+    .ribbon-stage:active { cursor: grabbing; }
     .ribbon-track { display: flex; gap: 14px; will-change: transform; }
     .ribbon-card {
         width: 120px; height: 140px;
@@ -850,7 +854,7 @@
         <div class="s6-header">
             <h1 class="s6-hbd">Happy<br>Birthday</h1>
             <h2 class="s6-name">Cutu</h2>
-            <div class="s6-sub">From a little kid to the prettiest 17-year-old. Touch any photo to bring it to color ✨</div>
+            <div class="s6-sub">From a little kid to the prettiest 17-year-old. Swipe or touch any photo to bring it to color ✨</div>
         </div>
 
         <div class="ribbon-stage" id="ribbon-stage">
@@ -1111,6 +1115,7 @@
                     el.className.indexOf('ice-frame') > -1 ||
                     el.className.indexOf('sassy-overlay') > -1 ||
                     el.className.indexOf('age-num') > -1 ||
+                    el.className.indexOf('ribbon-stage') > -1 ||
                     el.className.indexOf('butterfly') > -1 ||
                     el.className.indexOf('drag-polaroid') > -1 ||
                     el.className.indexOf('bfly-modal') > -1 ||
@@ -1473,16 +1478,18 @@
     document.addEventListener('mouseup', stopMelting);
     document.addEventListener('touchend', stopMelting);
 
-    // --- SCREEN 6: GROWING-UP B&W RIBBON (SHUFFLED G1.png - G29.png) ---
+    // --- SCREEN 6: TOUCH-SCROLLABLE B&W RIBBON (SHUFFLED G1.png - G29.png) ---
     var ribbonStarted = false, ribbonX = 0, ribbonSpeed = 1.1;
     function startRibbonAnimation() {
         if (ribbonStarted) return;
         ribbonStarted = true;
+        var stage = document.getElementById('ribbon-stage');
         var track = document.getElementById('ribbon-track');
         var photos = [];
         for (var g = 1; g <= 29; g++) photos.push('G' + g + '.png');
         var shuffled = shuffleArray(photos);
         var all = shuffled.concat(shuffled);
+
         all.forEach(function(src, idx) {
             var card = document.createElement('div');
             card.className = 'ribbon-card';
@@ -1495,18 +1502,55 @@
             card.addEventListener('mouseleave', function() { ribbonSpeed = 1.1; card.classList.remove('active-color'); });
             card.addEventListener('touchstart', function() {
                 document.querySelectorAll('.ribbon-card').forEach(function(c) { c.classList.remove('active-color'); });
-                ribbonSpeed = 0.2; card.classList.add('active-color');
+                card.classList.add('active-color');
             }, {passive: true});
             card.addEventListener('touchend', function() {
-                setTimeout(function() { ribbonSpeed = 1.1; card.classList.remove('active-color'); }, 900);
+                setTimeout(function() { card.classList.remove('active-color'); }, 900);
             });
             track.appendChild(card);
         });
 
+        // Finger & mouse horizontal scroll with smooth momentum
+        var isDraggingRibbon = false, lastRibbonX = 0, ribbonVel = 0;
+        function ribbonDown(e) {
+            isDraggingRibbon = true;
+            ribbonVel = 0;
+            var pt = e.touches ? e.touches[0] : e;
+            lastRibbonX = pt.clientX;
+        }
+        function ribbonMove(e) {
+            if (!isDraggingRibbon) return;
+            var pt = e.touches ? e.touches[0] : e;
+            var dx = pt.clientX - lastRibbonX;
+            ribbonX += dx;
+            ribbonVel = dx;
+            lastRibbonX = pt.clientX;
+        }
+        function ribbonUp() {
+            isDraggingRibbon = false;
+        }
+
+        stage.addEventListener('mousedown', ribbonDown);
+        stage.addEventListener('touchstart', ribbonDown, {passive: true});
+        window.addEventListener('mousemove', ribbonMove);
+        window.addEventListener('touchmove', ribbonMove, {passive: true});
+        window.addEventListener('mouseup', ribbonUp);
+        window.addEventListener('touchend', ribbonUp);
+
         function loopRibbon() {
-            ribbonX -= ribbonSpeed;
+            if (!isDraggingRibbon) {
+                if (Math.abs(ribbonVel) > 0.15) {
+                    ribbonX += ribbonVel;
+                    ribbonVel *= 0.93;
+                } else {
+                    ribbonX -= ribbonSpeed;
+                }
+            }
             var halfWidth = track.scrollWidth / 2;
-            if (Math.abs(ribbonX) >= halfWidth) ribbonX = 0;
+            if (halfWidth > 0) {
+                while (ribbonX <= -halfWidth) ribbonX += halfWidth;
+                while (ribbonX > 0) ribbonX -= halfWidth;
+            }
             track.style.transform = 'translateX(' + ribbonX + 'px)';
             requestAnimationFrame(loopRibbon);
         }
