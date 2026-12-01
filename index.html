@@ -545,7 +545,6 @@
         transform: translate(-50%, 0) scale(0.72);
         opacity: 0.85;
     }
-    /* Transparent floating Insta reminder (appears at 10s, fades at 14s) */
     .insta-float-text {
         position: absolute;
         bottom: 92px;
@@ -887,6 +886,18 @@
     </div>
 
 <script>
+    // --- FISHER-YATES SHUFFLE HELPER ---
+    function shuffleArray(arr) {
+        var copy = arr.slice();
+        for (var i = copy.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var tmp = copy[i];
+            copy[i] = copy[j];
+            copy[j] = tmp;
+        }
+        return copy;
+    }
+
     // --- MIDNIGHT COUNTDOWN LOCK (3/12/2026 12:00 AM IST) ---
     var unlockTimestamp = new Date('2026-12-03T00:00:00+05:30').getTime();
     var lockTapCount = 0;
@@ -1405,7 +1416,7 @@
     var selDateId = null, selDateEl = null, matchedCount = 0;
     (function initDateGame() {
         var dCol = document.getElementById('dates-col'), iCol = document.getElementById('incidents-col');
-        var shuf = datePairs.slice().sort(function() { return 0.5 - Math.random(); });
+        var shuf = shuffleArray(datePairs);
         datePairs.forEach(function(item) {
             var d = document.createElement('div'); d.className = 'match-item'; d.innerText = item.date;
             d.onclick = function() {
@@ -1462,15 +1473,16 @@
     document.addEventListener('mouseup', stopMelting);
     document.addEventListener('touchend', stopMelting);
 
-    // --- SCREEN 6: GROWING-UP B&W RIBBON (G1.png - G25.png) ---
+    // --- SCREEN 6: GROWING-UP B&W RIBBON (SHUFFLED G1.png - G29.png) ---
     var ribbonStarted = false, ribbonX = 0, ribbonSpeed = 1.1;
     function startRibbonAnimation() {
         if (ribbonStarted) return;
         ribbonStarted = true;
         var track = document.getElementById('ribbon-track');
         var photos = [];
-        for (var g = 1; g <= 25; g++) photos.push('G' + g + '.png');
-        var all = photos.concat(photos);
+        for (var g = 1; g <= 29; g++) photos.push('G' + g + '.png');
+        var shuffled = shuffleArray(photos);
+        var all = shuffled.concat(shuffled);
         all.forEach(function(src, idx) {
             var card = document.createElement('div');
             card.className = 'ribbon-card';
@@ -1631,7 +1643,7 @@
         document.getElementById('bfly-modal').style.display = 'none';
     }
 
-    // --- SCREEN 8: MASSIVE SURFACE-POV 3D UNIVERSE (G1.png - G25.png) ---
+    // --- SCREEN 8: MASSIVE SURFACE-POV 3D UNIVERSE (SHUFFLED G1.png - G29.png) ---
     var globeInit = false;
     function initUniverseGlobe() {
         if (globeInit) return;
@@ -1677,9 +1689,18 @@
             });
         }
 
-        // 50 Photo Cards repeating G1.png - G25.png
+        // 58 Photo Cards (2 independently shuffled sets of G1.png - G29.png)
+        var baseNums = [];
+        for (var n = 1; n <= 29; n++) baseNums.push(n);
+        var setA = shuffleArray(baseNums);
+        var setB = shuffleArray(baseNums);
+        if (setA[setA.length - 1] === setB[0]) {
+            var swap = setB[0]; setB[0] = setB[1]; setB[1] = swap;
+        }
+        var universeOrder = setA.concat(setB);
+
         var captions = ['Cutie', 'Beauty', 'Always You', 'Dream Girl', 'Sunshine', 'Sweetheart', 'My Universe', 'Prettiest'];
-        var totalCards = 50;
+        var totalCards = universeOrder.length;
         var cardRadius = R * 0.93;
         var cardNodes = [];
         var goldenAngle = Math.PI * (3 - Math.sqrt(5));
@@ -1688,7 +1709,7 @@
             var yNorm = 1 - (k / (totalCards - 1)) * 2;
             var rAtY = Math.sqrt(1 - yNorm * yNorm);
             var th = goldenAngle * k;
-            var imgNum = (k % 25) + 1;
+            var imgNum = universeOrder[k];
             var cap = captions[k % captions.length];
             var div = document.createElement('div');
             div.className = 'globe-card';
